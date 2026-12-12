@@ -159,3 +159,5 @@ cookies.txt
 
 # Claude Code worktrees
 .claude/worktrees/
+*.sqlite
+*.sqlite-*
