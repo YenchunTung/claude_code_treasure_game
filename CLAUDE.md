@@ -41,5 +41,5 @@ This is a small React + TypeScript + Vite app — a "pick one of three treasure 
 
 ## Slash commands (`.claude/commands/`)
 
-- `/deploy_github_page [repo-name]` — checks/installs GitHub CLI, guides GitHub login (device code), creates the repo if missing, pushes the source, builds with `--base=/<repo>/` and publishes to the `gh-pages` branch / GitHub Pages. Static frontend only (guest mode works; the API server is not deployed). On Windows Git Bash, `npm`/`gh api` calls need `MSYS_NO_PATHCONV=1` or `--base=/x/` gets rewritten to a `C:/Program Files/Git/...` path.
+- `/deploy_github_page [repo-name]` — checks/installs GitHub CLI, guides GitHub login (device code), creates the repo if missing (or, if `origin` exists under another name, offers to rename it / create a new one), pushes the source, builds with `--base=/<repo>/` and publishes to the `gh-pages` branch / GitHub Pages. Static frontend only (guest mode works; the API server is not deployed). On Windows Git Bash, `npm`/`gh api` calls need `MSYS_NO_PATHCONV=1` or `--base=/x/` gets rewritten to a `C:/Program Files/Git/...` path.
 - `/deploy_vercel` — builds and deploys the frontend to Vercel.
