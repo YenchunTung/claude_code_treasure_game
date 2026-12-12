@@ -162,6 +162,13 @@ echo "OWNER=$OWNER"
        "$GH" repo create "$OWNER/$REPO" --public --source=. --remote=origin --description "Deployed with /deploy_github_page"
        ```
        （選 Private 就把 `--public` 換成 `--private`。）
+
+       如果出現 `current directory is not a git repository`（例如在 git worktree 裡，`.git` 是檔案而不是資料夾），repo 並不會被建立；改用不帶 `--source` 的方式，再手動加 remote：
+
+       ```bash
+       "$GH" repo create "$OWNER/$REPO" --public --description "Deployed with /deploy_github_page"
+       git remote add origin "https://github.com/$OWNER/$REPO.git"
+       ```
    - 用 `"$GH" repo view "$OWNER/$REPO" --json url --jq .url` 確認建立成功。
 
 ## 第 6 步：推送原始碼
