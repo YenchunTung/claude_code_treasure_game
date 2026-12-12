@@ -3,7 +3,10 @@
   import react from '@vitejs/plugin-react-swc';
   import path from 'path';
 
-  export default defineConfig({
+  // GitHub Pages serves the site from /<repo>/. Vercel builds (VERCEL=1) serve from /.
+  // A --base CLI flag still overrides this.
+  export default defineConfig(({ command }) => ({
+    base: command === 'build' && !process.env.VERCEL ? '/claude_code_treasure_game/' : '/',
     plugins: [react()],
     resolve: {
       extensions: ['.js', '.jsx', '.ts', '.tsx', '.json'],
@@ -60,4 +63,4 @@
         '/api': 'http://localhost:3001',
       },
     },
-  });
+  }));

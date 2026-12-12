@@ -1,12 +1,14 @@
-import Database from 'better-sqlite3';
-import path from 'path';
+import { createClient } from '@libsql/client';
 
-// npm scripts run from the project root, so resolve the DB file next to this directory
-export const db = new Database(path.resolve('server', 'data.sqlite'));
+// Production (Vercel): Turso, via TURSO_DATABASE_URL / TURSO_AUTH_TOKEN set by the Vercel integration.
+// Local dev: a plain SQLite file. The path is relative to the project root, where npm scripts run.
+export const db = createClient({
+  url: process.env.TURSO_DATABASE_URL ?? 'file:server/data.sqlite',
+  authToken: process.env.TURSO_AUTH_TOKEN,
+});
 
-db.pragma('journal_mode = WAL');
-
-db.exec(`
+// Created once per process; every request awaits it before touching the DB.
+export const dbReady = db.executeMultiple(`
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT UNIQUE NOT NULL COLLATE NOCASE,
@@ -40,4 +42,16 @@ export interface ScoreRow {
   score: number;
   result: string;
   played_at: string;
+}
+
+type Args = (string | number)[];
+
+/** Run a query and return its rows as plain objects. */
+export async function all<T>(sql: string, args: Args = []): Promise<T[]> {
+  const rs = await db.execute({ sql, args });
+  return rs.rows.map((row) => Object.fromEntries(rs.columns.map((c) => [c, row[c]]))) as T[];
+}
+
+export async function get<T>(sql: string, args: Args = []): Promise<T | undefined> {
+  return (await all<T>(sql, args))[0];
 }

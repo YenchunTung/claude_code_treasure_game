@@ -69,6 +69,8 @@ web_modules/
 .env
 .env.*
 !.env.example
+# Public build-time config (VITE_API_BASE), no secrets
+!.env.production
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
@@ -161,3 +163,6 @@ cookies.txt
 .claude/worktrees/
 *.sqlite
 *.sqlite-*
+
+.env*
+!.env.production
