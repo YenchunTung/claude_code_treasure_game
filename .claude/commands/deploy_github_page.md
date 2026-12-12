@@ -147,7 +147,13 @@ echo "OWNER=$OWNER"
 
 ## 第 5 步：檢查 / 建立 GitHub repo
 
-1. **已經有 `origin`**（`git remote get-url origin` 成功）：從網址解析出 `OWNER/REPO`，用 `"$GH" repo view OWNER/REPO` 確認存在且可存取，然後跳到第 6 步。
+1. **已經有 `origin`**（`git remote get-url origin` 成功）：從網址解析出 `OWNER/REPO`，用 `"$GH" repo view OWNER/REPO` 確認存在且可存取。
+   - 沒有給參數，或參數和 `REPO` 相同 → 直接用它，跳到第 6 步。
+   - **參數和 `REPO` 不同**（使用者想用新名稱）→ 先查 `"$GH" repo view "$OWNER/<參數>"` 是否已存在，再用 AskUserQuestion 問：
+     - **改名既有 repo（建議）**：`"$GH" repo rename <參數> -R "$OWNER/$REPO" --yes`，再 `git remote set-url origin "https://github.com/$OWNER/<參數>.git"`。歷史保留、Pages 設定會跟著帶過去，舊的 GitHub 網址會自動轉址，但**舊的 Pages 網址會變成 404**。新名稱已存在時不能選這個。
+     - **另建一個新 repo**：照下面第 2 點建立 `<參數>`，再用 `git remote set-url origin ...` 改指向新 repo；舊 repo 和舊網站保留不動。
+     - **維持部署到舊 repo**：忽略參數。
+   - 之後的步驟一律用新的 `REPO`。第 7 步的 `--base` 會跟著變，所以一定要重新建置，不能沿用舊的建置產物。
 2. **沒有 `origin`**：
    - 決定 repo 名稱：參數有給就用參數，否則用目前資料夾名稱。只保留 `A-Z a-z 0-9 . _ -`，其他字元換成 `-`。
    - 檢查是否已存在：`"$GH" repo view "$OWNER/$REPO" --json name,isEmpty,visibility`
