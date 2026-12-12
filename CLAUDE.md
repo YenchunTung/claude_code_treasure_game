@@ -45,7 +45,7 @@ This is a small React + TypeScript + Vite app — a "pick one of three treasure 
 
 ## Slash commands (`.claude/commands/`)
 
-- `/deploy_github_page [repo-name]` — checks/installs GitHub CLI, guides GitHub login (device code), creates the repo if missing (or, if `origin` exists under another name, offers to rename it / create a new one), pushes the source, builds with `--base=/<repo>/` and publishes to the `gh-pages` branch / GitHub Pages. Static frontend only; the build reads `VITE_API_BASE` from `.env.production` so sign-up/scores call the API on Vercel. On Windows Git Bash, `npm`/`gh api` calls need `MSYS_NO_PATHCONV=1` or `--base=/x/` gets rewritten to a `C:/Program Files/Git/...` path.
+- `/deploy_github_page [repo-name]` — checks/installs GitHub CLI, guides GitHub login (device code), creates the repo if missing (or, if `origin` exists under another name, offers to rename it / create a new one), pushes the source, builds with `--base=/<repo>/` and publishes to the `gh-pages` branch / GitHub Pages. Static frontend only (the API runs on Vercel); it checks `/api/health` and CORS for the Pages origin, and the build reads `VITE_API_BASE` from `.env.production` so sign-up/scores call the API on Vercel. On Windows Git Bash, `npm`/`gh api` calls need `MSYS_NO_PATHCONV=1` or `--base=/x/` gets rewritten to a `C:/Program Files/Git/...` path.
 - `/deploy_vercel` — builds and deploys to Vercel (frontend + the `api/` function).
 
 ## Production setup

@@ -15,6 +15,13 @@ allowed-tools: Bash, PowerShell, Read, Write, Edit, Glob, Grep, AskUserQuestion
 1. 專案原始碼出現在 `https://github.com/<GitHub 帳號>/<REPO>`
 2. 前端靜態網站部署到 GitHub Pages：`https://<GitHub 帳號>.github.io/<REPO>/`
 
+### 架構（先讀懂再部署）
+
+- **GitHub Pages 只放前端**（靜態檔案），不能跑 Node 伺服器。
+- **後端 API 在 Vercel**：`api/index.ts` 把 `server/app.ts` 的 Express app 當成 Vercel Function，資料存在 Turso（透過 Vercel Marketplace 開通，連線資訊是 Vercel 專案的環境變數 `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN`）。Vercel 專案已連到 GitHub repo，**push 到 `main` 就會在雲端自動部署後端**，不需要在本機部署。
+- **前端怎麼找到後端**：建置時讀取 commit 進 repo 的 `.env.production` 裡的 `VITE_API_BASE`（Vercel 正式網址，不是秘密），寫進 JS。登入用 `Authorization: Bearer` token（存在 localStorage），因為跨網域的 cookie 會被瀏覽器擋掉。
+- **後端只接受白名單來源**：`server/app.ts` 的 `ALLOWED_ORIGINS`（預設 `http://localhost:3000,https://yenchuntung.github.io`，可用 Vercel 環境變數覆蓋）。部署到別的 GitHub 帳號時，`https://<帳號>.github.io` 必須在白名單裡，否則註冊會被 CORS 擋掉（見第 10 步）。
+
 使用者可能是第一次用 GitHub、還沒安裝 `gh`、還沒登入、還沒有 repo，甚至專案還不是 git repo。每一關都要先**檢查**，缺什麼就**引導補上**，補完再**重新檢查**，確認通過才進下一關。不要跳關，也不要假設任何東西已經就緒。
 
 ## 通用規則（每一步都適用）
@@ -133,10 +140,11 @@ echo "OWNER=$OWNER"
 
 3. **`.gitignore` 檢查**：確保至少忽略以下項目（缺的就補上，不要刪掉原有內容）：
    `node_modules/`、`build/`、`dist/`、`.env`、`.env.*`、`.vercel`、`*.sqlite`、`*.sqlite-*`、`cookies.txt`、`.claude/settings.local.json`、`.claude/worktrees/`
+   另外要有一行 `!.env.production`，而且要放在所有 `.env*` 規則**之後**（Vercel CLI 的 `env pull` 會在檔尾追加 `.env*`，會蓋掉前面的例外）。用 `git check-ignore -v .env.production` 確認它沒有被忽略（沒有輸出，或輸出的規則以 `!` 開頭都代表 OK）。
 4. **未提交的變更**：執行 `git status --short`。
    - 有變更時，列出檔案並用 AskUserQuestion 問：「全部提交後部署（建議）」/「只部署已提交的內容」/「取消」。
 5. **安全檢查**（提交前）：
-   - 已追蹤或將提交的檔案中，不可以有：`.env*`（`.env.example` 除外）、`*.pem`、`*.key`、`id_rsa*`、`cookies.txt`、`*.sqlite*`。發現就停下來問使用者，並建議加入 `.gitignore`。
+   - 已追蹤或將提交的檔案中，不可以有：`.env*`（`.env.example` 和 `.env.production` 除外；`.env.production` 只能放 `VITE_` 開頭的公開設定，裡面出現 token、密碼、`TURSO_` 等秘密就停下來）、`*.pem`、`*.key`、`id_rsa*`、`cookies.txt`、`*.sqlite*`。發現就停下來問使用者，並建議加入 `.gitignore`。
    - 先 `git add -A`，再掃描疑似寫死的金鑰：
      ```bash
      git grep --cached -nIiE "(api[_-]?key|secret|token|password)\s*[:=]\s*['\"][^'\"]{8,}" -- . ':!package-lock.json'
@@ -192,6 +200,19 @@ git push -u origin "$BRANCH"
 
 GitHub Pages 的網址是 `https://OWNER.github.io/REPO/`，網站在子路徑下，所以 Vite 要用 `--base=/REPO/` 建置。例外：repo 名稱是 `OWNER.github.io`（使用者主頁）時，base 用 `/`。
 
+`vite.config.ts` 在 build 時預設 `base` 就是 `/claude_code_treasure_game/`，但 repo 名稱可能不同，所以一律明確傳 `--base`（CLI 參數會蓋過設定檔）。
+
+**建置前先確認後端網址**：
+
+```bash
+grep -E '^VITE_API_BASE=' .env.production 2>/dev/null || echo "NO_API_BASE"
+API=$(sed -nE 's/^VITE_API_BASE=//p' .env.production 2>/dev/null | tr -d '\r')
+[ -n "$API" ] && curl -s -w "  [HTTP %{http_code}]\n" "$API/api/health"
+```
+
+- 看到 `{"ok":true}  [HTTP 200]` → 後端正常，繼續。
+- `NO_API_BASE`，或 health 不是 200 → 說明「網站可以部署，但註冊/登入/分數紀錄會失敗（訪客模式仍可玩）」，問使用者要「先部署（只有訪客模式）」還是「先處理後端」。後端要用 `/deploy_vercel`（或 Vercel 連 GitHub 自動部署）部署，並在 Vercel 專案開通 Turso；拿到正式網址後寫進 `.env.production` 並 commit。
+
 建置到暫存資料夾，不動到專案本身的 `build/`：
 
 ```bash
@@ -202,10 +223,12 @@ MSYS_NO_PATHCONV=1 npm run build -- --base="$BASE" --outDir "$SITE_ARG" --emptyO
 touch "$SITE/.nojekyll"                    # 讓 GitHub 不要用 Jekyll 處理
 cp "$SITE/index.html" "$SITE/404.html"     # 找不到的路徑也回到 App
 grep -oE '(src|href)="[^"]+"' "$SITE/index.html"
+API=$(sed -nE 's/^VITE_API_BASE=//p' .env.production 2>/dev/null | tr -d '\r')
+[ -n "$API" ] && grep -l "$API" "$SITE"/assets/*.js >/dev/null && echo "API_BASE_EMBEDDED"
 echo "SITE=$SITE"
 ```
 
-**驗證**：輸出的 `src`/`href` 必須以 `$BASE`（例如 `/REPO/assets/...`）開頭。如果看到 `Program Files/Git`，代表少了 `MSYS_NO_PATHCONV=1`，要修正後重建。建置失敗就先修好錯誤再繼續。
+**驗證**：輸出的 `src`/`href` 必須以 `$BASE`（例如 `/REPO/assets/...`）開頭；有設定後端時要看到 `API_BASE_EMBEDDED`。如果看到 `Program Files/Git`，代表少了 `MSYS_NO_PATHCONV=1`，要修正後重建。建置失敗就先修好錯誤再繼續。
 
 ## 第 8 步：發佈到 `gh-pages` 分支
 
@@ -251,12 +274,18 @@ for i in $(seq 1 30); do
 done
 ASSET=$(curl -s "$URL" | grep -oE 'src="[^"]+\.js"' | head -1 | sed -E 's/src="([^"]+)"/\1/')
 echo "asset: $ASSET -> HTTP $(curl -s -o /dev/null -w "%{http_code}" "https://$(echo "$OWNER" | tr A-Z a-z).github.io$ASSET")"
+# 後端是否允許這個 GitHub Pages 來源（CORS 預檢；不會寫入任何資料）
+API=$(sed -nE 's/^VITE_API_BASE=//p' .env.production 2>/dev/null | tr -d '\r')
+ORIGIN="https://$(echo "$OWNER" | tr A-Z a-z).github.io"
+[ -n "$API" ] && curl -s -i -X OPTIONS "$API/api/signup" -H "Origin: $ORIGIN" -H "Access-Control-Request-Method: POST" | grep -i "access-control-allow-origin" || echo "CORS_NOT_ALLOWED"
 ```
 
 （Bash timeout 設 600000。）
 
 - build 狀態 `errored`：用 `"$GH" api "repos/$OWNER/$REPO/pages/builds/latest"` 看錯誤並回報。
-- 首頁和 JS 都是 HTTP 200 才算部署成功。第一次部署偶爾要多等幾分鐘才不再是 404；逾時就告訴使用者稍後再開網址看看，並附上 repo 的 **Settings → Pages** 連結（`https://github.com/OWNER/REPO/settings/pages`）。
+- 首頁和 JS 都是 HTTP 200 才算部署成功。
+- 驗證時**不要**真的呼叫 `/api/signup` 建立測試帳號（會寫進正式資料庫）；用上面的 CORS 預檢和 `/api/health` 就夠了，實際註冊請使用者自己試。
+- `CORS_NOT_ALLOWED`：網站有上線，但這個 GitHub 帳號的來源不在後端白名單，註冊會失敗。告訴使用者要在 Vercel 專案加環境變數 `ALLOWED_ORIGINS`（逗號分隔，包含 `$ORIGIN`），再重新部署 Vercel；如果 `VITE_API_BASE` 指向的是別人的後端，要先用自己的 Vercel 專案部署後端並改 `.env.production`。第一次部署偶爾要多等幾分鐘才不再是 404；逾時就告訴使用者稍後再開網址看看，並附上 repo 的 **Settings → Pages** 連結（`https://github.com/OWNER/REPO/settings/pages`）。
 
 ## 第 11 步：最終報告
 
@@ -265,5 +294,7 @@ echo "asset: $ASSET -> HTTP $(curl -s -o /dev/null -w "%{http_code}" "https://$(
 - ✅ GitHub repo：`https://github.com/OWNER/REPO`（原始碼）
 - ✅ 網站（GitHub Pages）：`https://owner.github.io/REPO/`
 - 這次完成了哪些前置作業（例如：安裝了 gh、完成登入、建立了新 repo、設定了 git 身分、補了 .gitignore）
-- **限制說明**：GitHub Pages 只能放靜態網站，`server/` 的 Express + SQLite API 不會被部署，所以線上版的註冊/登入與分數紀錄不能用；**「Play as Guest」可以完整遊玩**。需要完整後端請改用 `/deploy_vercel` 或其他可以跑 Node 伺服器的平台。
-- 之後更新網站：修改程式並 commit 後，再執行一次 `/deploy_github_page` 即可（會推送新的 commit 並重新發佈 Pages）。
+- ✅／⚠️ 後端：`VITE_API_BASE` 的網址、`/api/health` 結果、CORS 預檢結果。都通過就說明註冊/登入/分數紀錄會呼叫 Vercel 上的 API；沒通過就說清楚只有「Play as Guest」能用，以及要怎麼修（見第 7、10 步）。
+- 之後更新：
+  - **只改後端**（`server/`、`api/`）：commit 並 push 到 `main`，Vercel 會在雲端自動部署，不用跑這個指令。
+  - **有改前端**：commit 後再執行一次 `/deploy_github_page`（會推送新的 commit 並重新發佈 Pages）。
