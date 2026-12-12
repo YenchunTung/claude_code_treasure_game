@@ -156,3 +156,6 @@ cookies.txt
 /*.JPG
 /*.jpg
 /*.mp4
+
+# Claude Code worktrees
+.claude/worktrees/

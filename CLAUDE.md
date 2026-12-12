@@ -38,3 +38,8 @@ This is a small React + TypeScript + Vite app — a "pick one of three treasure 
 - Path alias `@` → `./src`.
 - Many dependencies are aliased from versioned import specifiers (e.g. `radix-ui/react-dialog@1.1.6`) to their unversioned package names — an artifact of the Figma Make/Builder.io export this project came from. When adding new Radix/shadcn-style dependencies, follow the existing unversioned import convention in code (versioned aliases only exist for compatibility with generated component code).
 - Dev server runs on port 3000.
+
+## Slash commands (`.claude/commands/`)
+
+- `/deploy_github_page [repo-name]` — checks/installs GitHub CLI, guides GitHub login (device code), creates the repo if missing, pushes the source, builds with `--base=/<repo>/` and publishes to the `gh-pages` branch / GitHub Pages. Static frontend only (guest mode works; the API server is not deployed). On Windows Git Bash, `npm`/`gh api` calls need `MSYS_NO_PATHCONV=1` or `--base=/x/` gets rewritten to a `C:/Program Files/Git/...` path.
+- `/deploy_vercel` — builds and deploys the frontend to Vercel.
